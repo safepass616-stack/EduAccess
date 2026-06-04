@@ -1,0 +1,153 @@
+// EduAccessNPO Prisma Schema
+// Database: PostgreSQL via Supabase
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String    @id @default(cuid())
+  email       String    @unique
+  name        String?
+  province    String?
+  studyLevel  String?
+  institution String?
+  fieldOfStudy String?
+  role        Role      @default(STUDENT)
+  xp          Int       @default(0)
+  streak      Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  applications  BursaryApplication[]
+  enrollments   CourseEnrollment[]
+  certificates  Certificate[]
+  badges        UserBadge[]
+
+  @@map("users")
+}
+
+enum Role {
+  STUDENT
+  MENTOR
+  ADMIN
+}
+
+model Bursary {
+  id          String   @id @default(cuid())
+  title       String
+  provider    String
+  amount      String
+  fieldOfStudy String[]
+  deadline    DateTime
+  status      String   @default("open")
+  type        String   // full, partial, loan
+  description String?
+  requirements String?
+  applyUrl    String?
+  createdAt   DateTime @default(now())
+
+  applications BursaryApplication[]
+
+  @@map("bursaries")
+}
+
+model BursaryApplication {
+  id         String   @id @default(cuid())
+  userId     String
+  bursaryId  String
+  status     AppStatus @default(DRAFT)
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id])
+  bursary Bursary @relation(fields: [bursaryId], references: [id])
+
+  @@unique([userId, bursaryId])
+  @@map("bursary_applications")
+}
+
+enum AppStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  provider    String
+  description String?
+  category    String
+  level       String   // beginner, intermediate, advanced
+  lessons     Int      @default(0)
+  durationHrs Float    @default(0)
+  lumaId      String?  @unique  // Luma Learn integration
+  createdAt   DateTime @default(now())
+
+  enrollments CourseEnrollment[]
+  certificates Certificate[]
+
+  @@map("courses")
+}
+
+model CourseEnrollment {
+  id         String   @id @default(cuid())
+  userId     String
+  courseId   String
+  progress   Float    @default(0)  // 0–100
+  completedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@map("course_enrollments")
+}
+
+model Certificate {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  issuedAt  DateTime @default(now())
+  url       String?
+
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@map("certificates")
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  icon        String
+  xpReward    Int      @default(0)
+
+  users UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  badge Badge @relation(fields: [badgeId], references: [id])
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
